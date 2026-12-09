@@ -72,7 +72,11 @@ function parseEuro(v: unknown): number | null {
 function parseDate(v: unknown): string | null {
   if (v == null || v === '') return null;
   if (v instanceof Date && !Number.isNaN(v.getTime())) {
-    return v.toISOString().slice(0, 10);
+    // Local Y-M-D: toISOString() sposta di -1 giorno in fusi UTC+ (IT)
+    const y = v.getFullYear();
+    const m = String(v.getMonth() + 1).padStart(2, '0');
+    const d = String(v.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
   }
   if (typeof v === 'number' && Number.isFinite(v)) {
     const parsed = XLSX.SSF.parse_date_code(v);
