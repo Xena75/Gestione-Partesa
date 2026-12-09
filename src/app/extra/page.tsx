@@ -690,7 +690,7 @@ export default function ExtraPage() {
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
           <h1 className="h3 mb-1">Extra Partesa</h1>
-          <p className="text-muted mb-0">Modulo condiviso su database (ex Locale v2)</p>
+          <p className="text-muted mb-0">Gestione extra Partesa - Gestione cad-hoc e Corrispettivi Terzisti</p>
         </div>
         <div className="d-flex gap-2">
           <Link href="/dashboard" className="btn btn-outline-secondary btn-sm">

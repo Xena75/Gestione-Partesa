@@ -1,19 +1,29 @@
 # 📋 Funzionalità Aggiornate - Gestione Partesa
 
-**Versione corrente**: v2.44.4  
+**Versione corrente**: v2.44.5  
 **Ultimo aggiornamento**: 9 dicembre 2026
+
+---
+
+## v2.44.5 — Extra export tutti in Tabella Excel + sottotitolo (9 dicembre 2026)
+
+**Stato**: ✅ Applicato
+
+- **Export Excel** (`trips` / `cadhoc`) e **Export totale**: tutti generati con ExcelJS come **Tabella Excel** (filtri, righe alternate, header bloccato)
+- Sottotitolo pagina `/extra`: *Gestione extra Partesa - Gestione cad-hoc e Corrispettivi Terzisti*
 
 ---
 
 ## v2.44.4 — Extra UX export, permessi Admin, €/buono (9 dicembre 2026)
 
-**Stato**: ✅ Applicato
+**Stato**: ✅ Applicato · export tabella esteso in v2.44.5
 
 ### Export
 - Pulsante unico **Export Excel** in header (dopo Nuovo viaggio); tipo in base alla tab (`trips` / `cadhoc`)
-- **Export totale** (solo Admin): colonne allineate alla griglia Extra (Data, Viaggio, Ordine/DDT, Note servizio, Colli, Vettore, Extra, Importo, Importo Cad-hoc, Importo Terzisti, Beneficiario, Note fatturazione, Stato); rispetta i filtri; file come **Tabella Excel** (ExcelJS `addTable`, stile a righe alternate + filtri)
-- Export cad-hoc ridotto alle colonne: Data, Viaggio, Beneficiario, Blocchetto, Numero Buoni, €/Buono, Importo Cad-hoc
-- API: `GET /api/extra/export?type=trips|cadhoc|totale` — `totale` richiede ruolo `admin` (403 altrimenti)
+- **Export totale** (solo Admin): colonne allineate alla griglia Extra; rispetta i filtri
+- Export cad-hoc: Data, Viaggio, Beneficiario, Blocchetto, Numero Buoni, €/Buono, Importo Cad-hoc
+- API: `GET /api/extra/export?type=trips|cadhoc|totale` — `totale` richiede `admin`
+- Formato file: Tabella Excel via ExcelJS (tutti i type da v2.44.5)
 
 ### Permessi Admin in Extra
 - Pulsanti tabella **Archivia** / **Ripristina** solo Admin
@@ -22,10 +32,10 @@
 
 ### Compensi cad-hoc (€/buono)
 - Visualizzazione contabile (2 decimali) + suffisso **€**
-- Conferma modifica con **modal Bootstrap** (blur e/o salvataggio), non `window.confirm`
+- Conferma modifica con **modal Bootstrap** (blur e/o salvataggio)
 
 ### Dipendenza
-- Aggiunta `exceljs` per Export totale in formato tabella
+- `exceljs` per export in formato tabella
 
 ---
 
