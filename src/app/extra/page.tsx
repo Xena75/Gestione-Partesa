@@ -1368,7 +1368,13 @@ export default function ExtraPage() {
                   </div>
                   <div className="col-12">
                     <label className="form-label">Note fatturazione</label>
-                    <textarea className="form-control" rows={2} value={form.billing_notes} onChange={(e) => setForm({ ...form, billing_notes: e.target.value })} />
+                    <textarea
+                      className="form-control"
+                      rows={2}
+                      placeholder="Solo note per il controllo fatturazione — non duplicare le note di servizio"
+                      value={form.billing_notes}
+                      onChange={(e) => setForm({ ...form, billing_notes: e.target.value })}
+                    />
                   </div>
                 </div>
 

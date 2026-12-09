@@ -1,7 +1,15 @@
 # 📋 Funzionalità Aggiornate - Gestione Partesa
 
-**Versione corrente**: v2.44.5  
+**Versione corrente**: v2.44.6  
 **Ultimo aggiornamento**: 9 dicembre 2026
+
+---
+
+## v2.44.6 — Extra placeholder Note fatturazione (9 dicembre 2026)
+
+**Stato**: ✅ Applicato
+
+- Campo **Note fatturazione** nel modal: placeholder *«Solo note per il controllo fatturazione — non duplicare le note di servizio»*
 
 ---
 
