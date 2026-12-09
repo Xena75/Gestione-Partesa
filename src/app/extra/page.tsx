@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Archive, ClipboardList, Ticket, Truck } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 
 type TabKey = 'trips' | 'receipts' | 'cadhoc' | 'anagrafiche';
@@ -84,7 +84,7 @@ const emptyComp = (): CompensationForm => ({
   source_company_id: '',
   booklet_ref: '',
   vouchers_count: '',
-  voucher_unit_value: '10',
+  voucher_unit_value: '10.00',
   terzista_amount: '',
 });
 
@@ -149,6 +149,22 @@ export default function ExtraPage() {
   const [cadDetailLoading, setCadDetailLoading] = useState(false);
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [voucherConfirm, setVoucherConfirm] = useState<
+    | { kind: 'blur'; idx: number; prev: string; next: string }
+    | { kind: 'save'; changes: { n: number; prev: string; next: string }[] }
+    | null
+  >(null);
+  const voucherUnitFocusRef = useRef('');
+  const voucherUnitBaselineRef = useRef<string[]>([]);
+
+  const normVoucherUnit = (v: string) => {
+    if (v === '' || Number.isNaN(Number(v))) return v;
+    return Number(v).toFixed(2);
+  };
+
+  const syncVoucherBaseline = (list: CompensationForm[]) => {
+    voucherUnitBaselineRef.current = list.map((c) => normVoucherUnit(c.voucher_unit_value));
+  };
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -377,7 +393,9 @@ export default function ExtraPage() {
       billing_notes: '',
       version: 1,
     });
-    setComps([emptyComp()]);
+    const initial = [emptyComp()];
+    setComps(initial);
+    syncVoucherBaseline(initial);
     setShowModal(true);
   };
 
@@ -411,10 +429,15 @@ export default function ExtraPage() {
         source_company_id: c.beneficiary_company_id != null ? String(c.beneficiary_company_id) : '',
         booklet_ref: c.booklet_ref || '',
         vouchers_count: c.vouchers_count != null ? String(c.vouchers_count) : '',
-        voucher_unit_value: c.voucher_unit_value != null ? String(c.voucher_unit_value) : '10',
+        voucher_unit_value:
+          c.voucher_unit_value != null && !Number.isNaN(Number(c.voucher_unit_value))
+            ? Number(c.voucher_unit_value).toFixed(2)
+            : '10.00',
         terzista_amount: c.terzista_amount != null ? String(c.terzista_amount) : '',
       }));
-      setComps(loaded.length ? loaded : [emptyComp()]);
+      const initial = loaded.length ? loaded : [emptyComp()];
+      setComps(initial);
+      syncVoucherBaseline(initial);
       setShowModal(true);
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Errore');
@@ -430,7 +453,9 @@ export default function ExtraPage() {
     if (!form.order_ref.trim()) missing.push('Ordine/DDT');
     if (form.packages === '' || Number.isNaN(Number(form.packages))) missing.push('Colli');
     if (!form.carrier_cod_vettore) missing.push('Vettore');
-    if (form.client_amount === '' || Number.isNaN(Number(form.client_amount))) missing.push('Importo extra');
+    if (form.is_extra && (form.client_amount === '' || Number.isNaN(Number(form.client_amount)))) {
+      missing.push('Importo extra');
+    }
     if (!form.service_notes.trim()) missing.push('Note servizio');
     comps.forEach((c, i) => {
       const n = i + 1;
@@ -450,6 +475,25 @@ export default function ExtraPage() {
       setFormErrors(missing);
       return;
     }
+
+    const voucherChanges = comps
+      .map((c, i) => {
+        if (c.cost_type !== 'cad_hoc') return null;
+        const prev = voucherUnitBaselineRef.current[i] ?? '';
+        const next = normVoucherUnit(c.voucher_unit_value);
+        if (next === prev) return null;
+        return { n: i + 1, prev, next };
+      })
+      .filter((x): x is { n: number; prev: string; next: string } => !!x);
+    if (voucherChanges.length) {
+      setVoucherConfirm({ kind: 'save', changes: voucherChanges });
+      return;
+    }
+
+    await persistTrip();
+  };
+
+  const persistTrip = async () => {
     setFormErrors([]);
     setSaving(true);
     try {
@@ -507,6 +551,8 @@ export default function ExtraPage() {
       }
       if (!res.ok || !json.success) throw new Error(json.error || 'Salvataggio fallito');
       setShowModal(false);
+      setVoucherConfirm(null);
+      syncVoucherBaseline(comps);
       showToast(editing ? 'Viaggio aggiornato' : 'Viaggio creato');
       await loadTrips();
     } catch (e) {
@@ -514,6 +560,30 @@ export default function ExtraPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const acceptVoucherConfirm = async () => {
+    if (!voucherConfirm) return;
+    if (voucherConfirm.kind === 'blur') {
+      voucherUnitBaselineRef.current[voucherConfirm.idx] = voucherConfirm.next;
+      setVoucherConfirm(null);
+      return;
+    }
+    setVoucherConfirm(null);
+    await persistTrip();
+  };
+
+  const cancelVoucherConfirm = () => {
+    if (!voucherConfirm) return;
+    if (voucherConfirm.kind === 'blur') {
+      const { idx, prev } = voucherConfirm;
+      setComps((list) => {
+        const restored = [...list];
+        restored[idx] = { ...restored[idx], voucher_unit_value: prev };
+        return restored;
+      });
+    }
+    setVoucherConfirm(null);
   };
 
   const archiveTrip = async (row: TripRow, archived: boolean) => {
@@ -558,37 +628,50 @@ export default function ExtraPage() {
     }
   };
 
-  const exportToExcel = async (type: 'trips' | 'cadhoc' = 'cadhoc') => {
+  const exportToExcel = async (type: 'trips' | 'cadhoc' | 'totale' = 'cadhoc') => {
     setExporting(true);
     try {
       const params = new URLSearchParams();
       params.set('type', type);
-      
+
       if (dataDa) params.set('dataDa', dataDa);
       if (dataA) params.set('dataA', dataA);
       if (search.trim()) params.set('search', search.trim());
-      if (archived !== 'all') params.set('archived', archived);
       if (beneficiaryId) params.set('beneficiaryId', beneficiaryId);
-      
-      if (type === 'trips') {
-        if (isExtra !== 'all') params.set('isExtra', isExtra);
-        if (hasCadHoc !== 'all') params.set('hasCadHoc', hasCadHoc);
-        if (amountPresence !== 'all') params.set('amountPresence', amountPresence);
+
+      if (type === 'trips' || type === 'totale') {
+        if (tab === 'receipts') {
+          params.set('isExtra', '1');
+          params.set('archived', '0');
+        } else {
+          params.set('archived', archived);
+          params.set('isExtra', isExtra);
+        }
+        params.set('hasCadHoc', hasCadHoc);
+        params.set('amountPresence', amountPresence);
+      } else {
+        if (archived !== 'all') params.set('archived', archived);
       }
-      
+
       params.set('sortBy', sortBy);
       params.set('sortOrder', sortOrder);
 
       const res = await fetch(`/api/extra/export?${params}`);
-      if (!res.ok) throw new Error('Errore nell\'esportazione');
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || 'Errore nell\'esportazione');
+      }
 
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = type === 'trips' 
-        ? `extra-viaggi-${new Date().toISOString().slice(0, 10)}.xlsx`
-        : `extra-cadhoc-dettaglio-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.download =
+        type === 'totale'
+          ? `extra-totale-${new Date().toISOString().slice(0, 10)}.xlsx`
+          : type === 'trips'
+            ? `extra-viaggi-${new Date().toISOString().slice(0, 10)}.xlsx`
+            : `extra-cadhoc-dettaglio-${new Date().toISOString().slice(0, 10)}.xlsx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -616,6 +699,26 @@ export default function ExtraPage() {
           {(tab === 'trips' || tab === 'receipts') && (
             <button className="btn btn-primary btn-sm" onClick={openNew}>
               Nuovo viaggio
+            </button>
+          )}
+          {tab !== 'anagrafiche' && (
+            <button
+              type="button"
+              className="btn btn-success btn-sm"
+              onClick={() => exportToExcel(tab === 'cadhoc' ? 'cadhoc' : 'trips')}
+              disabled={exporting || loading}
+            >
+              {exporting ? 'Esportazione...' : 'Export Excel'}
+            </button>
+          )}
+          {isAdmin && tab !== 'anagrafiche' && (
+            <button
+              type="button"
+              className="btn btn-outline-success btn-sm"
+              onClick={() => exportToExcel('totale')}
+              disabled={exporting || loading}
+            >
+              {exporting ? 'Esportazione...' : 'Export totale'}
             </button>
           )}
         </div>
@@ -898,14 +1001,6 @@ export default function ExtraPage() {
               <div className="d-flex gap-2">
                 <button
                   type="button"
-                  className="btn btn-sm btn-success"
-                  onClick={() => exportToExcel('cadhoc')}
-                  disabled={exporting}
-                >
-                  {exporting ? 'Esportazione...' : 'Esporta in Excel'}
-                </button>
-                <button
-                  type="button"
                   className="btn btn-sm btn-outline-primary"
                   onClick={() => viewBeneficiaryTrips(cadDetail.id, cadDetail.name)}
                 >
@@ -972,16 +1067,6 @@ export default function ExtraPage() {
           </div>
         ) : (
           <>
-            <div className="d-flex justify-content-end mb-3">
-              <button
-                type="button"
-                className="btn btn-sm btn-success"
-                onClick={() => exportToExcel('cadhoc')}
-                disabled={exporting || loading}
-              >
-                {exporting ? 'Esportazione...' : 'Esporta in Excel'}
-              </button>
-            </div>
             <div className="table-responsive">
               <table className="table table-sm table-striped align-middle">
                 <thead><tr><th>Beneficiario</th><th>Viaggi</th><th>Buoni</th><th>Importo</th><th></th></tr></thead>
@@ -1069,16 +1154,6 @@ export default function ExtraPage() {
         </div>
       ) : (
         <>
-          <div className="d-flex justify-content-end mb-3">
-            <button
-              type="button"
-              className="btn btn-sm btn-success"
-              onClick={() => exportToExcel('trips')}
-              disabled={exporting || loading}
-            >
-              {exporting ? 'Esportazione...' : 'Esporta in Excel'}
-            </button>
-          </div>
           <div className="table-responsive">
             <table className="table table-sm table-hover align-middle">
               <thead>
@@ -1265,18 +1340,27 @@ export default function ExtraPage() {
                     </select>
                   </div>
                   <div className="col-md-3">
-                    <label className="form-label">Importo extra *</label>
-                    <input className="form-control" required type="number" step="0.01" value={form.client_amount} onChange={(e) => setForm({ ...form, client_amount: e.target.value })} />
+                    <label className="form-label">Importo extra{form.is_extra ? ' *' : ''}</label>
+                    <input
+                      className="form-control"
+                      required={form.is_extra}
+                      type="number"
+                      step="0.01"
+                      value={form.client_amount}
+                      onChange={(e) => setForm({ ...form, client_amount: e.target.value })}
+                    />
                   </div>
                   <div className="col-md-3 d-flex align-items-end gap-3">
                     <div className="form-check">
                       <input className="form-check-input" type="checkbox" checked={form.is_extra} onChange={(e) => setForm({ ...form, is_extra: e.target.checked })} id="isExtra" />
                       <label className="form-check-label" htmlFor="isExtra">Extra</label>
                     </div>
-                    <div className="form-check">
-                      <input className="form-check-input" type="checkbox" checked={form.archived} onChange={(e) => setForm({ ...form, archived: e.target.checked })} id="archived" />
-                      <label className="form-check-label" htmlFor="archived">Archivia</label>
-                    </div>
+                    {isAdmin && (
+                      <div className="form-check">
+                        <input className="form-check-input" type="checkbox" checked={form.archived} onChange={(e) => setForm({ ...form, archived: e.target.checked })} id="archived" />
+                        <label className="form-check-label" htmlFor="archived">Archivia</label>
+                      </div>
+                    )}
                   </div>
                   <div className="col-12">
                     <label className="form-label">Note servizio *</label>
@@ -1291,7 +1375,17 @@ export default function ExtraPage() {
                 <hr />
                 <div className="d-flex justify-content-between align-items-center mb-2">
                   <h6 className="mb-0">Compensi</h6>
-                  <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setComps([...comps, emptyComp()])}>Aggiungi</button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary"
+                    onClick={() => {
+                      const next = [...comps, emptyComp()];
+                      setComps(next);
+                      syncVoucherBaseline(next);
+                    }}
+                  >
+                    Aggiungi
+                  </button>
                 </div>
                 {comps.map((c, idx) => (
                   <div className="border rounded p-2 mb-2" key={idx}>
@@ -1372,10 +1466,40 @@ export default function ExtraPage() {
                               const next = [...comps]; next[idx] = { ...c, vouchers_count: e.target.value }; setComps(next);
                             }} />
                           </div>
-                          <div className="col-md-1">
-                            <input className="form-control form-control-sm" placeholder="€/buono" value={c.voucher_unit_value} onChange={(e) => {
-                              const next = [...comps]; next[idx] = { ...c, voucher_unit_value: e.target.value }; setComps(next);
-                            }} />
+                          <div className="col-md-2">
+                            <div className="input-group input-group-sm">
+                              <input
+                                className="form-control"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder="0.00"
+                                title="€/buono"
+                                value={c.voucher_unit_value}
+                                onFocus={(e) => {
+                                  voucherUnitFocusRef.current = e.target.value;
+                                }}
+                                onChange={(e) => {
+                                  const next = [...comps];
+                                  next[idx] = { ...c, voucher_unit_value: e.target.value };
+                                  setComps(next);
+                                }}
+                                onBlur={(e) => {
+                                  const prev = normVoucherUnit(voucherUnitFocusRef.current);
+                                  const next = normVoucherUnit(e.target.value);
+                                  setComps((list) => {
+                                    if (list[idx]?.voucher_unit_value === next) return list;
+                                    const formatted = [...list];
+                                    formatted[idx] = { ...formatted[idx], voucher_unit_value: next };
+                                    return formatted;
+                                  });
+                                  if (next !== prev) {
+                                    setVoucherConfirm({ kind: 'blur', idx, prev, next });
+                                  }
+                                }}
+                              />
+                              <span className="input-group-text">€</span>
+                            </div>
                           </div>
                         </>
                       ) : (
@@ -1394,7 +1518,17 @@ export default function ExtraPage() {
                         </div>
                       )}
                       <div className="col-md-1">
-                        <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => setComps(comps.filter((_, i) => i !== idx))}>×</button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={() => {
+                            const next = comps.filter((_, i) => i !== idx);
+                            setComps(next);
+                            syncVoucherBaseline(next);
+                          }}
+                        >
+                          ×
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -1402,8 +1536,50 @@ export default function ExtraPage() {
               </div>
               <div className="modal-footer">
                 <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Annulla</button>
-                <button className="btn btn-primary" disabled={saving} onClick={saveTrip}>
+                <button type="button" className="btn btn-primary" disabled={saving} onClick={saveTrip}>
                   {saving ? 'Salvataggio...' : 'Salva sul server'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {voucherConfirm && (
+        <div className="modal show d-block" style={{ background: 'rgba(0,0,0,.55)', zIndex: 1080 }}>
+          <div className="modal-dialog">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title">Conferma correzione €/buono</h5>
+                <button type="button" className="btn-close" onClick={cancelVoucherConfirm} />
+              </div>
+              <div className="modal-body">
+                {voucherConfirm.kind === 'blur' ? (
+                  <p className="mb-0">
+                    Confermi la correzione di €/buono da{' '}
+                    <strong>{voucherConfirm.prev || '(vuoto)'} €</strong> a{' '}
+                    <strong>{voucherConfirm.next || '(vuoto)'} €</strong>?
+                  </p>
+                ) : (
+                  <>
+                    <p className="mb-2">Confermi la correzione di €/buono prima del salvataggio?</p>
+                    <ul className="mb-0">
+                      {voucherConfirm.changes.map((x) => (
+                        <li key={x.n}>
+                          Compenso #{x.n}: <strong>{x.prev || '(vuoto)'} €</strong> →{' '}
+                          <strong>{x.next || '(vuoto)'} €</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={cancelVoucherConfirm}>
+                  Annulla
+                </button>
+                <button type="button" className="btn btn-primary" disabled={saving} onClick={acceptVoucherConfirm}>
+                  Conferma
                 </button>
               </div>
             </div>
