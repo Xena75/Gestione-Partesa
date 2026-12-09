@@ -1,7 +1,53 @@
 # 📋 Funzionalità Aggiornate - Gestione Partesa
 
-**Versione corrente**: v2.44.2  
-**Ultimo aggiornamento**: 15 novembre 2026
+**Versione corrente**: v2.44.3  
+**Ultimo aggiornamento**: 24 novembre 2026
+
+---
+
+## v2.44.3 — Esportazione Excel per Extra/cad-hoc (24 novembre 2026)
+
+**Stato**: ✅ Applicato
+
+### Funzionalità
+- Aggiunta **esportazione in Excel** in tutte le sezioni di `/extra`:
+  - **Tab Extra e viaggi**: esporta lista completa viaggi con tutti i dettagli
+  - **Tab Controllo incassi**: esporta viaggi extra da incassare
+  - **Tab Riepilogo cad-hoc**: esporta riepilogo per beneficiario
+- Pulsante **"Esporta in Excel"** (verde) in alto a destra di ogni tab
+- L'esportazione rispetta tutti i filtri attivi della tab corrente
+
+### API
+- **GET** `/api/extra/export?type=trips|cadhoc`
+  - **type=trips**: esporta viaggi con filtri completi
+    - Parametri: `dataDa`, `dataA`, `archived`, `isExtra`, `hasCadHoc`, `amountPresence`, `search`, `beneficiaryId`, `sortBy`, `sortOrder`
+    - Limite: 10.000 righe
+    - File: `extra-viaggi-YYYY-MM-DD.xlsx`
+  - **type=cadhoc**: esporta riepilogo beneficiari
+    - Parametri: `dataDa`, `dataA`, `archived`, `search`, `beneficiaryId`
+    - File: `extra-cadhoc-YYYY-MM-DD.xlsx`
+
+### Struttura Excel - Viaggi
+Colonne esportate (tab Extra e viaggi / Controllo incassi):
+- Data, Viaggio, Ordine/DDT, Vettore, Colli
+- Note servizio, Extra (Sì/No), Importo
+- Note fatturazione, Stato
+
+### Struttura Excel - Cad-hoc (Dettagliato)
+Colonne esportate (tab Riepilogo cad-hoc):
+- Data, Viaggio, Ordine/DDT, Vettore, Colli
+- Note servizio, Beneficiario, Blocchetto
+- **Numero Buoni**, €/Buono, Importo Cad-hoc
+- Extra (Sì/No), Importo, Note fatturazione, Stato
+
+**Nota**: Ogni riga rappresenta un viaggio con compenso cad-hoc. Se un viaggio ha più beneficiari, viene esportato su righe separate.
+
+### Tecnico
+- Utilizzo libreria `xlsx` già presente in `package.json`
+- Larghezza colonne ottimizzata per leggibilità
+- Gestione errori con feedback utente
+- Pulsante disabilitato durante l'esportazione
+- Date formattate in italiano (gg/mm/aaaa)
 
 ---
 
