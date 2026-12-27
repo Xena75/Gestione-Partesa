@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import mysql from 'mysql2/promise';
+import { isConsultationOnlyEnabled } from '@/lib/consultation-mode';
 
 // Configurazione database
 const dbConfig = {
@@ -35,6 +36,15 @@ export async function GET() {
       const tableExists = Array.isArray(tableCheck) && tableCheck.length > 0;
       
       if (!tableExists) {
+        if (isConsultationOnlyEnabled()) {
+          await connection.end();
+          return NextResponse.json({
+            success: true,
+            mappings: [],
+            message: 'Nessun mapping salvato'
+          });
+        }
+
         console.log('⚠️ Tabella import_mappings non trovata, creo la tabella...');
         
         // Crea la tabella se non esiste

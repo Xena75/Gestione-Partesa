@@ -1,7 +1,18 @@
 # 📋 Funzionalità Aggiornate - Gestione Partesa
 
 **Versione corrente**: v2.44.6  
-**Ultimo aggiornamento**: 9 dicembre 2026
+**Ultimo aggiornamento**: 27 dicembre 2026
+
+---
+
+## Avviso Futura ONE e sola consultazione (27 dicembre 2026)
+
+**Stato**: ✅ Applicato
+
+- Banner permanente in alto: attività operative trasferite su Futura ONE, con pulsante **Apri Futura ONE** (`https://futura.cody-ai.cloud`, nuova scheda)
+- Applicazione in sola consultazione: login, logout, ricerche, consultazione, download ed esportazioni restano disponibili
+- Blocco lato server di inserimenti, modifiche, cancellazioni, caricamenti, importazioni e sincronizzazioni, comprese scritture automatiche in consultazione
+- Messaggio sui tentativi di modifica: *Questa applicazione è disponibile solo per consultazione. Per le attività operative utilizza Futura ONE.*
 
 ---
 

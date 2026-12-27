@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import { NextRequest } from 'next/server';
+import {
+  consultationBlockedPayload,
+  isConsultationOnlyEnabled,
+  isConsultationWriteAllowed,
+} from '@/lib/consultation-mode';
 
 interface JWTPayload {
   sub: string;
@@ -70,6 +75,14 @@ const protectedRoutes = [
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (
+    isConsultationOnlyEnabled() &&
+    pathname.startsWith('/api/') &&
+    !isConsultationWriteAllowed(pathname, request.method)
+  ) {
+    return NextResponse.json(consultationBlockedPayload(), { status: 403 });
+  }
   
   // Escludi le route API di autenticazione dal middleware per evitare loop
   const authApiRoutes = ['/api/auth/login', '/api/auth/verify', '/api/auth/logout', '/api/auth/clear-all-sessions', '/api/auth/force-logout'];
@@ -291,7 +304,7 @@ export const config = {
      * - favicon.ico (favicon file)
      * But include specific API routes that need protection
      */
-    '/((?!api/auth|_next/static|_next/image|favicon.ico).*)',
-    '/api/backup/:path*'
+    '/((?!_next/static|_next/image|favicon.ico).*)',
+    '/api/:path*'
   ]
 }

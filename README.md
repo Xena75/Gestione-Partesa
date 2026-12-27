@@ -51,6 +51,11 @@ Non committare `.env.local` / `.env.production`.
 | [`docs/backup-sistema-e-client-mysql.md`](docs/backup-sistema-e-client-mysql.md) | Backup e client MySQL |
 | [`docs/spec-delivery-analytics.md`](docs/spec-delivery-analytics.md) | Spec Delivery Analytics |
 
+## Modalità sola consultazione
+
+Le attività operative sono state trasferite su [Futura ONE](https://futura.cody-ai.cloud).  
+Questa applicazione resta disponibile per un periodo limitato esclusivamente per consultare lo storico: login, ricerche, consultazione, download ed esportazioni restano disponibili; inserimenti, modifiche, cancellazioni, caricamenti, importazioni e sincronizzazioni sono bloccati anche lato server.
+
 ## Note
 
 - Porta app: **3001**

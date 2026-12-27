@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db-employees';
+import { isConsultationOnlyEnabled } from '@/lib/consultation-mode';
 
 interface DocumentWithEmployee {
   id: number;
@@ -38,16 +39,17 @@ export async function GET(request: NextRequest) {
     const connection = await getConnection();
     
     try {
-      // Prima aggiorna lo status dei documenti
-      await connection.execute(`
-        UPDATE employee_documents 
-        SET status = CASE 
-          WHEN expiry_date IS NULL THEN 'valido'
-          WHEN expiry_date < CURDATE() THEN 'scaduto'
-          WHEN expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY) THEN 'in_scadenza'
-          ELSE 'valido'
-        END
-      `);
+      if (!isConsultationOnlyEnabled()) {
+        await connection.execute(`
+          UPDATE employee_documents 
+          SET status = CASE 
+            WHEN expiry_date IS NULL THEN 'valido'
+            WHEN expiry_date < CURDATE() THEN 'scaduto'
+            WHEN expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY) THEN 'in_scadenza'
+            ELSE 'valido'
+          END
+        `);
+      }
 
       // Recupera tutti i documenti con informazioni sui dipendenti
       const [rows] = await connection.execute(`

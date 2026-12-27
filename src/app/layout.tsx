@@ -5,6 +5,8 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { ToastProvider } from '@/components/ui/Toast';
 import Navbar from '@/components/Navbar';
+import FuturaOneBanner from '@/components/FuturaOneBanner';
+import ConsultationWriteGuard from '@/components/ConsultationWriteGuard';
 
 export const metadata: Metadata = {
   title: "Gestione Partesa - Dashboard",
@@ -33,6 +35,8 @@ export default function RootLayout({ children, }: { children: React.ReactNode; }
         <ThemeProvider>
           <AuthProvider>
             <ToastProvider>
+              <ConsultationWriteGuard />
+              <FuturaOneBanner />
               <Navbar />
               <div className="w-100">
                 {children}

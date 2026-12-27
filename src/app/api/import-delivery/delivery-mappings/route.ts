@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { ResultSetHeader } from 'mysql2/promise';
 import pool from '@/lib/db-gestione';
+import { isConsultationOnlyEnabled } from '@/lib/consultation-mode';
 
 const CREATE_TABLE = `
       CREATE TABLE IF NOT EXISTS delivery_mappings (
@@ -15,7 +16,9 @@ const CREATE_TABLE = `
 
 export async function GET() {
   try {
-    await pool.execute(CREATE_TABLE);
+    if (!isConsultationOnlyEnabled()) {
+      await pool.execute(CREATE_TABLE);
+    }
 
     const [rows] = await pool.execute(
       'SELECT * FROM delivery_mappings ORDER BY updated_at DESC'
@@ -28,6 +31,12 @@ export async function GET() {
 
   } catch (error) {
     console.error('Errore nel recupero dei mapping:', error);
+    if (isConsultationOnlyEnabled()) {
+      return NextResponse.json({
+        success: true,
+        mappings: []
+      });
+    }
     return NextResponse.json(
       { error: 'Errore nel recupero dei mapping salvati' },
       { status: 500 }

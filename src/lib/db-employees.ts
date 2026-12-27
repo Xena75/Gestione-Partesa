@@ -726,6 +726,11 @@ export async function getExpiredDocuments(sortBy: string = 'days_overdue', limit
 }
 
 export async function updateDocumentStatus(): Promise<void> {
+  const { isConsultationOnlyEnabled } = await import('./consultation-mode');
+  if (isConsultationOnlyEnabled()) {
+    return;
+  }
+
   const connection = await getConnection();
   try {
     // Aggiorna automaticamente lo status dei documenti in base alla data di scadenza

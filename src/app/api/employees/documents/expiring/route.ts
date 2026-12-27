@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getExpiringDocuments, updateDocumentStatus } from '@/lib/db-employees';
+import { isConsultationOnlyEnabled } from '@/lib/consultation-mode';
 
 // GET - Recupera tutti i documenti in scadenza
 export async function GET(request: NextRequest) {
@@ -16,8 +17,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Aggiorna lo status dei documenti prima di recuperarli
-    await updateDocumentStatus();
+    if (!isConsultationOnlyEnabled()) {
+      await updateDocumentStatus();
+    }
     
     const expiringDocuments = await getExpiringDocuments(days);
     
